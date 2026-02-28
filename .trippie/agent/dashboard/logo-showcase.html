@@ -1,0 +1,212 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Trippie Logo Showcase</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <style>
+    .logo-card {
+      transition: transform 0.3s ease, box-shadow 0.3s ease;
+    }
+    .logo-card:hover {
+      transform: translateY(-8px);
+      box-shadow: 0 20px 40px rgba(255, 0, 255, 0.3);
+    }
+    @keyframes pulse-glow {
+      0%, 100% {
+        box-shadow: 0 0 20px rgba(0, 255, 255, 0.5);
+      }
+      50% {
+        box-shadow: 0 0 40px rgba(255, 0, 255, 0.8);
+      }
+    }
+    .glow {
+      animation: pulse-glow 3s ease-in-out infinite;
+    }
+  </style>
+</head>
+<body class="bg-gradient-to-br from-gray-900 via-purple-900 to-gray-900 min-h-screen">
+  <div class="container mx-auto px-4 py-12">
+    <!-- Header -->
+    <div class="text-center mb-16">
+      <img src="trippie-logo.svg" alt="Trippie" class="w-40 h-40 mx-auto mb-6 glow" />
+      <h1 class="text-5xl font-bold text-transparent bg-clip-text bg-gradient-to-r from-pink-500 via-cyan-500 to-yellow-500 mb-4">
+        Trippie Logo Family
+      </h1>
+      <p class="text-xl text-gray-300">The nerdy dev who's tripping on code 🤓✨</p>
+    </div>
+
+    <!-- Logo Variations Grid -->
+    <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-8 mb-16">
+      <!-- Full Logo -->
+      <div class="logo-card bg-gray-800 rounded-2xl p-8 text-center border-2 border-purple-500">
+        <div class="bg-gray-700 rounded-xl p-6 mb-4">
+          <img src="trippie-logo.svg" alt="Full Logo" class="w-full h-auto" />
+        </div>
+        <h3 class="text-xl font-bold text-white mb-2">Full Logo</h3>
+        <p class="text-sm text-gray-400 mb-4">Primary brand identity</p>
+        <div class="space-y-2 text-xs text-gray-500">
+          <div>📐 200x200px</div>
+          <div>🎨 All elements</div>
+          <div>💼 Dashboard header</div>
+        </div>
+      </div>
+
+      <!-- Badge -->
+      <div class="logo-card bg-gray-800 rounded-2xl p-8 text-center border-2 border-cyan-500">
+        <div class="bg-gray-700 rounded-xl p-6 mb-4">
+          <img src="trippie-badge.svg" alt="Badge" class="w-full h-auto" />
+        </div>
+        <h3 class="text-xl font-bold text-white mb-2">Badge</h3>
+        <p class="text-sm text-gray-400 mb-4">Achievement & branding</p>
+        <div class="space-y-2 text-xs text-gray-500">
+          <div>📐 120x120px</div>
+          <div>🏆 Circular variant</div>
+          <div>💼 Achievements, seals</div>
+        </div>
+      </div>
+
+      <!-- Favicon -->
+      <div class="logo-card bg-gray-800 rounded-2xl p-8 text-center border-2 border-pink-500">
+        <div class="bg-gray-700 rounded-xl p-6 mb-4 flex items-center justify-center">
+          <img src="favicon.svg" alt="Favicon" class="w-24 h-24" />
+        </div>
+        <h3 class="text-xl font-bold text-white mb-2">Favicon</h3>
+        <p class="text-sm text-gray-400 mb-4">Browser tab icon</p>
+        <div class="space-y-2 text-xs text-gray-500">
+          <div>📐 64x64px</div>
+          <div>🌐 Simplified design</div>
+          <div>💼 Tab icons</div>
+        </div>
+      </div>
+
+      <!-- Icon -->
+      <div class="logo-card bg-gray-800 rounded-2xl p-8 text-center border-2 border-yellow-500">
+        <div class="bg-gray-700 rounded-xl p-6 mb-4 flex items-center justify-center">
+          <img src="trippie-icon.svg" alt="Icon" class="w-16 h-16" />
+        </div>
+        <h3 class="text-xl font-bold text-white mb-2">Mini Icon</h3>
+        <p class="text-sm text-gray-400 mb-4">Ultra-compact version</p>
+        <div class="space-y-2 text-xs text-gray-500">
+          <div>📐 32x32px</div>
+          <div>🔍 Minimal elements</div>
+          <div>💼 Small UI elements</div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Design Philosophy -->
+    <div class="bg-gradient-to-r from-purple-900/50 to-pink-900/50 rounded-2xl p-8 mb-16 border border-purple-500">
+      <h2 class="text-3xl font-bold text-white mb-6 flex items-center gap-3">
+        <span class="text-4xl">🎨</span>
+        Design Philosophy
+      </h2>
+      <div class="grid grid-cols-1 md:grid-cols-3 gap-6">
+        <div class="bg-gray-800/50 rounded-xl p-6">
+          <div class="text-3xl mb-3">🤓</div>
+          <h3 class="text-xl font-bold text-cyan-400 mb-2">Nerdy Developer</h3>
+          <p class="text-gray-300 text-sm">Thick glasses, code symbols, braces - embracing the classic hacker aesthetic</p>
+        </div>
+        <div class="bg-gray-800/50 rounded-xl p-6">
+          <div class="text-3xl mb-3">🌈</div>
+          <h3 class="text-xl font-bold text-pink-400 mb-2">Psychedelic Coder</h3>
+          <p class="text-gray-300 text-sm">Flowing gradients, neon colors - getting lost in the flow state of coding</p>
+        </div>
+        <div class="bg-gray-800/50 rounded-xl p-6">
+          <div class="text-3xl mb-3">🤖</div>
+          <h3 class="text-xl font-bold text-yellow-400 mb-2">Autonomous AI</h3>
+          <p class="text-gray-300 text-sm">Robot elements, circuits, antenna - always connected, always building</p>
+        </div>
+      </div>
+    </div>
+
+    <!-- Color Palette -->
+    <div class="bg-gray-800 rounded-2xl p-8 mb-16">
+      <h2 class="text-3xl font-bold text-white mb-6">Color Palette</h2>
+      <div class="grid grid-cols-2 md:grid-cols-5 gap-4">
+        <div class="text-center">
+          <div class="w-full h-24 rounded-lg mb-3" style="background: #FF00FF;"></div>
+          <div class="text-white font-mono text-sm">#FF00FF</div>
+          <div class="text-gray-400 text-xs">Magenta</div>
+        </div>
+        <div class="text-center">
+          <div class="w-full h-24 rounded-lg mb-3" style="background: #00FFFF;"></div>
+          <div class="text-white font-mono text-sm">#00FFFF</div>
+          <div class="text-gray-400 text-xs">Cyan</div>
+        </div>
+        <div class="text-center">
+          <div class="w-full h-24 rounded-lg mb-3" style="background: #FFFF00;"></div>
+          <div class="text-white font-mono text-sm">#FFFF00</div>
+          <div class="text-gray-400 text-xs">Yellow</div>
+        </div>
+        <div class="text-center">
+          <div class="w-full h-24 rounded-lg mb-3" style="background: #00FF00;"></div>
+          <div class="text-white font-mono text-sm">#00FF00</div>
+          <div class="text-gray-400 text-xs">Green</div>
+        </div>
+        <div class="text-center">
+          <div class="w-full h-24 rounded-lg mb-3" style="background: #2D3748;"></div>
+          <div class="text-white font-mono text-sm">#2D3748</div>
+          <div class="text-gray-400 text-xs">Dark Base</div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Key Elements -->
+    <div class="bg-gray-800 rounded-2xl p-8">
+      <h2 class="text-3xl font-bold text-white mb-6">Key Elements</h2>
+      <div class="grid grid-cols-1 md:grid-cols-2 gap-6 text-gray-300">
+        <div class="flex items-start gap-4">
+          <div class="text-3xl flex-shrink-0">👓</div>
+          <div>
+            <h3 class="font-bold text-cyan-400 mb-1">Thick-rimmed Glasses</h3>
+            <p class="text-sm">Every dev's trusty companion. Sees code everywhere.</p>
+          </div>
+        </div>
+        <div class="flex items-start gap-4">
+          <div class="text-3xl flex-shrink-0">📡</div>
+          <div>
+            <h3 class="font-bold text-pink-400 mb-1">Antenna</h3>
+            <p class="text-sm">Always connected, broadcasting creative energy.</p>
+          </div>
+        </div>
+        <div class="flex items-start gap-4">
+          <div class="text-3xl flex-shrink-0">💻</div>
+          <div>
+            <h3 class="font-bold text-yellow-400 mb-1">Code Symbols</h3>
+            <p class="text-sm">&lt;/&gt; and {} reflected in glasses - pure developer DNA.</p>
+          </div>
+        </div>
+        <div class="flex items-start gap-4">
+          <div class="text-3xl flex-shrink-0">🦷</div>
+          <div>
+            <h3 class="font-bold text-green-400 mb-1">Braces [ ]</h3>
+            <p class="text-sm">Extra nerdy touch. Arrays of joy in syntax.</p>
+          </div>
+        </div>
+        <div class="flex items-start gap-4">
+          <div class="text-3xl flex-shrink-0">🌈</div>
+          <div>
+            <h3 class="font-bold text-purple-400 mb-1">Psychedelic Gradient</h3>
+            <p class="text-sm">Flow state visualization. Tripping through elegant code.</p>
+          </div>
+        </div>
+        <div class="flex items-start gap-4">
+          <div class="text-3xl flex-shrink-0">🔲</div>
+          <div>
+            <h3 class="font-bold text-indigo-400 mb-1">Pixel Eyes</h3>
+            <p class="text-sm">Retro digital aesthetic. Seeing in binary.</p>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Footer -->
+    <div class="text-center mt-16 text-gray-500 text-sm">
+      <p class="mb-2">Designed with 💜 for devs who code in color</p>
+      <p class="italic">"Not all those who wander through code are lost - some are just Tripping"</p>
+    </div>
+  </div>
+</body>
+</html>
