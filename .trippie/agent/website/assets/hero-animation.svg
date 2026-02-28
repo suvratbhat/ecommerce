@@ -1,0 +1,24 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 800 240" width="800" height="240">
+  <style>
+    .bg{fill:#041028}
+    .dot{fill:url(#g)}
+    .code{font-family:ui-monospace, SFMono-Regular, Menlo, Monaco, 'Roboto Mono', monospace; font-size:12px;fill:#cdeeff}
+  </style>
+  <defs>
+    <linearGradient id="g" x1="0" x2="1"><stop offset="0" stop-color="#7C3AED"/><stop offset="1" stop-color="#06B6D4"/></linearGradient>
+  </defs>
+  <rect width="800" height="240" rx="12" class="bg" />
+  <g transform="translate(36,28)">
+    <rect width="720" height="180" rx="8" fill="#061428" />
+    <g id="code" transform="translate(18,16)">
+      <text x="0" y="14" class="code">// Trippie demo run</text>
+      <text x="0" y="34" class="code">analyzeRepo();</text>
+      <text x="0" y="54" class="code">planFeature();</text>
+      <text x="0" y="74" class="code">applyEdits();</text>
+      <text x="0" y="94" class="code">runTests();</text>
+    </g>
+    <circle cx="620" cy="90" r="18" class="dot">
+      <animate attributeName="r" values="10;18;10" dur="2s" repeatCount="indefinite" />
+    </circle>
+  </g>
+</svg>

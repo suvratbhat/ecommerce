@@ -1,6 +1,8 @@
 import express from 'express';
 import cors from 'cors';
 import fs from 'fs';
+import http from 'http';
+import net from 'net';
 import path from 'path';
 import { fileURLToPath } from 'url';
 import { spawn } from 'child_process';
@@ -31,6 +33,7 @@ import {
   updateProject,
 } from './project-registry.js';
 import { loadGlobalSettings, saveGlobalSettings } from './global-settings.js';
+import { pushToHub, pushStatus, type HubSyncConfig } from './hub-sync.js';
 import type {
   AgentConfig,
   LLMProvider,
@@ -46,9 +49,27 @@ import type {
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
 
+// ============ Hub vs Project-Agent Mode ============
+// Hub mode:          running from the central Trippie install dir (has projects.json)
+// Project-agent mode: running from a project's {dataDir}/agent/ (no projects.json, parent has settings.json)
+const IS_HUB = fs.existsSync(path.join(__dirname, 'projects.json'));
+
+// Hub-only endpoint prefixes — served locally by the hub process.
+// Anything NOT in this set is proxied to the active project agent.
+// Only 'run', 'pause', and 'schedule' require a live agent process.
+const HUB_PATHS = new Set([
+  // Core hub endpoints
+  'health', 'projects', 'active-project', 'global-settings', 'hub-tokens', 'deploy', 'deploy-status',
+  // Project data (file ops) — no live agent needed
+  'settings', 'repo', 'analyze', 'project-mode', 'setup', 'llm-models',
+  // State / tasks / feedback / logs — backed by in-memory singletons set up in loadProjectContext
+  'state', 'progress', 'queue', 'tasks', 'feedback', 'logs',
+]);
+
 // ============ Initialization ============
 
-const PORT = Number(process.env.TRIPPIE_API_PORT) || 3001;
+// In project-agent mode the port comes from the project's settings.json (agentPort)
+let PORT = Number(process.env.TRIPPIE_API_PORT) || (IS_HUB ? 3001 : 3002);
 
 console.log('[API] Loading configuration...');
 const config: AgentConfig = loadConfig();
@@ -65,6 +86,12 @@ function activeDataDir(): string {
   return activeProject?.dataDir ?? __dirname;
 }
 
+/** Build hub-sync config from global settings + active project id */
+function hubSyncCfg(): HubSyncConfig {
+  const gs = loadGlobalSettings(__dirname);
+  return { ...gs.hubSync, projectId: activeProject?.id };
+}
+
 /** Dynamically resolved settings.json path for the active project */
 function activeSettingsPath(): string {
   return path.join(activeDataDir(), 'settings.json');
@@ -77,6 +104,24 @@ function loadProjectContext(project: ProjectEntry): void {
   taskQueue = new TaskQueue(path.join(project.dataDir, 'task-queue.json'));
   feedbackManager = new FeedbackManager(path.join(project.dataDir, 'feedback.json'));
   activeProject = project;
+
+  // Sync config with the project's persisted settings so hub-local endpoints
+  // (analyze, settings, repo) see the correct projectRoot and repo config.
+  try {
+    const settingsPath = path.join(project.dataDir, 'settings.json');
+    const s = fs.existsSync(settingsPath)
+      ? (JSON.parse(fs.readFileSync(settingsPath, 'utf-8')) as Record<string, unknown>)
+      : {};
+    const repo = s.repo as { url?: string; branch?: string; localPath?: string } | undefined;
+    const resolvedRoot = (repo?.localPath && fs.existsSync(repo.localPath))
+      ? repo.localPath
+      : project.projectRoot;
+    config.projectRoot = resolvedRoot;
+    config.repo = repo?.url ? { url: repo.url, branch: repo.branch || 'main', localPath: repo.localPath } : undefined;
+    config.statePath = project.statePath;
+  } catch {
+    config.projectRoot = project.projectRoot;
+  }
 
   roadmapFeatures = [];
   try {
@@ -103,33 +148,56 @@ function loadProjectContext(project: ProjectEntry): void {
   if (synced > 0) console.log(`[API] Synced ${synced} task status(es) from state manager`);
 }
 
-// Load the active project on startup
-console.log('[API] Loading project registry...');
-const initialProject = getActiveProject(__dirname);
-if (initialProject) {
-  loadProjectContext(initialProject);
-} else {
-  // No project registered yet — use legacy single-project paths
-  console.log('[API] No project registered — using legacy single-project mode');
-  roadmapFeatures = [];
-  try {
-    const settingsPathForMode = path.join(__dirname, 'settings.json');
-    const projectMode = getProjectMode(settingsPathForMode);
-    let roadmapPath = config.roadmapPath;
-    if (projectMode === 'brownfield') {
-      const bfPath = path.join(__dirname, 'brownfield-roadmap.md');
-      if (fs.existsSync(bfPath)) roadmapPath = bfPath;
-    } else {
-      const gfPath = path.join(__dirname, 'greenfield-generated-roadmap.md');
-      if (fs.existsSync(gfPath)) roadmapPath = gfPath;
-    }
-    roadmapFeatures = parseRoadmap(roadmapPath);
-  } catch (error) {
-    console.error('[API] Failed to parse roadmap:', error);
+if (IS_HUB) {
+  // ── Hub mode: just load the registry, no project context ──────────────────
+  console.log('[HUB] Loading project registry...');
+  const registry = loadRegistry(__dirname);
+  const count = registry.projects.length;
+  activeProject = getActiveProject(__dirname);
+  if (activeProject) {
+    console.log(
+      `[HUB] ${count} project(s) | Active: ${activeProject.name} → :${activeProject.agentPort ?? 3002}`
+    );
+  } else {
+    console.log(`[HUB] ${count} project(s) | No active project`);
   }
-  stateManager.initializeFromRoadmap(roadmapFeatures);
-  const synced = taskQueue.syncStatusesFromState(stateManager);
-  if (synced > 0) console.log(`[API] Synced ${synced} task status(es) from state manager`);
+} else {
+  // ── Project-agent mode: load context for this project ─────────────────────
+  // dataDir is the parent of this agent/ directory (the project's .trippie/ folder)
+  const dataDir = path.resolve(__dirname, '..');
+  try {
+    const s = JSON.parse(fs.readFileSync(path.join(dataDir, 'settings.json'), 'utf-8'));
+    if (s?.agentPort) PORT = s.agentPort;
+  } catch { /* use default PORT */ }
+
+  // Build a synthetic ProjectEntry for this deployment
+  const syntheticProject: ProjectEntry = {
+    id: 'local',
+    name: path.basename(path.resolve(dataDir, '..')), // parent dir name as project name
+    description: '',
+    projectRoot: path.resolve(dataDir, '..'),
+    dataDir,
+    statePath: path.join(dataDir, 'agent-state.json'),
+    agentPort: PORT,
+    createdAt: new Date().toISOString(),
+    lastAccessedAt: new Date().toISOString(),
+  };
+  loadProjectContext(syntheticProject);
+}
+
+// ============ Helpers ============
+
+/** Quick TCP probe — resolves true if something is listening on the port within 300 ms */
+function isPortOpen(port: number): Promise<boolean> {
+  return new Promise((resolve) => {
+    const socket = new net.Socket();
+    const done = (result: boolean) => { socket.destroy(); resolve(result); };
+    socket.setTimeout(300);
+    socket.once('connect', () => done(true));
+    socket.once('error', () => done(false));
+    socket.once('timeout', () => done(false));
+    socket.connect(port, '127.0.0.1');
+  });
 }
 
 // ============ Express App Setup ============
@@ -142,6 +210,49 @@ app.use(express.json());
 // Serve dashboard static files
 const dashboardPath = path.join(__dirname, 'dashboard');
 app.use(express.static(dashboardPath));
+
+// ============ Hub Proxy Middleware ============
+// In hub mode: intercept non-hub requests and forward them to the active project's agent.
+// In project-agent mode: pass through to the handlers below.
+if (IS_HUB) {
+  app.use('/api/trippie', (req, res, next) => {
+    const firstSeg = req.path.split('/').filter(Boolean)[0] ?? '';
+    if (!firstSeg || HUB_PATHS.has(firstSeg)) return next(); // serve locally
+
+    const port = activeProject?.agentPort;
+    if (!port) {
+      return res.status(503).json({
+        error: 'No active project',
+        hint: 'Select a project from the dashboard',
+      });
+    }
+
+    // Build full path + query string
+    const targetPath = '/api/trippie' + req.path + (req.url.includes('?') ? req.url.slice(req.url.indexOf('?')) : '');
+    const options: http.RequestOptions = {
+      hostname: 'localhost',
+      port,
+      path: targetPath,
+      method: req.method,
+      headers: { ...req.headers, host: `localhost:${port}` },
+    };
+
+    const pr = http.request(options, (proxyRes) => {
+      res.writeHead(proxyRes.statusCode ?? 502, proxyRes.headers);
+      proxyRes.pipe(res, { end: true });
+    });
+
+    pr.on('error', (err: NodeJS.ErrnoException) => {
+      if (res.headersSent) return;
+      const refused = err.code === 'ECONNREFUSED';
+      res.status(503).json({
+        error: refused ? `Project agent not running on :${port}` : `Proxy error: ${err.message}`,
+        hint: refused ? `cd "${activeProject?.dataDir}/agent" && npm run api` : undefined,
+      });
+    });
+    req.pipe(pr, { end: true });
+  });
+}
 
 // ============ Agent State Endpoints ============
 
@@ -355,11 +466,11 @@ app.get('/api/trippie/feedback/:featureId', (req, res) => {
 
 // ============ Project Registry Endpoints ============
 
-/** GET /api/trippie/projects — List all registered projects (augmented with stats + repo) */
-app.get('/api/trippie/projects', (_req, res) => {
+/** GET /api/trippie/projects — List all registered projects (augmented with stats + repo + agent status) */
+app.get('/api/trippie/projects', async (_req, res) => {
   try {
     const registry = loadRegistry(__dirname);
-    const projects = registry.projects.map((p) => {
+    const projects = await Promise.all(registry.projects.map(async (p) => {
       let stats = { total: 0, completed: 0 };
       let repoUrl = '';
       // Read stats from task-queue.json (source of truth — agent-state can have stale entries)
@@ -391,7 +502,9 @@ app.get('/api/trippie/projects', (_req, res) => {
             completed: features.filter((f) => f.status === 'completed').length,
           };
         }
-      } catch { /* ignore */ }
+      } catch {
+        /* ignore */
+      }
       // Read repo URL from project's settings.json
       try {
         const settingsPath = path.join(p.dataDir, 'settings.json');
@@ -399,9 +512,13 @@ app.get('/api/trippie/projects', (_req, res) => {
           const s = JSON.parse(fs.readFileSync(settingsPath, 'utf-8'));
           repoUrl = s?.repo?.url || '';
         }
-      } catch { /* ignore */ }
-      return { ...p, stats, repoUrl };
-    });
+      } catch {
+        /* ignore */
+      }
+      // Check whether the project's agent process is listening
+      const agentRunning = p.agentPort ? await isPortOpen(p.agentPort) : false;
+      return { ...p, stats, repoUrl, agentRunning };
+    }));
     res.json({ projects, activeProjectId: registry.activeProjectId });
   } catch (error) {
     console.error('[API] Error reading project registry:', error);
@@ -424,7 +541,14 @@ app.post('/api/trippie/projects', (req, res) => {
     if (!projectRoot?.trim()) return res.status(400).json({ error: 'projectRoot is required' });
 
     const entry = createProject(
-      { name: name.trim(), description, projectRoot: projectRoot.trim(), dataDir, repoUrl, repoBranch },
+      {
+        name: name.trim(),
+        description,
+        projectRoot: projectRoot.trim(),
+        dataDir,
+        repoUrl,
+        repoBranch,
+      },
       __dirname
     );
     loadProjectContext(entry);
@@ -496,28 +620,37 @@ app.get('/api/trippie/active-project', (_req, res) => {
 /** GET /api/trippie/deploy-status — Check whether the agent is deployed inside the project */
 app.get('/api/trippie/deploy-status', (_req, res) => {
   if (!activeProject) return res.json({ deployed: false, deployPath: null, repoConfigured: false });
-  const deployPath = path.join(activeProject.projectRoot, '.trippie', 'agent');
+  const deployPath = path.join(activeProject.dataDir, 'agent');
   const deployed = fs.existsSync(path.join(deployPath, 'package.json'));
   let repoConfigured = false;
   try {
     const settingsPath = path.join(activeProject.dataDir, 'settings.json');
     if (fs.existsSync(settingsPath)) {
       const s = JSON.parse(fs.readFileSync(settingsPath, 'utf-8'));
-      repoConfigured = !!(s?.repo?.url);
+      repoConfigured = !!s?.repo?.url;
     }
-  } catch { /* ignore */ }
+  } catch {
+    /* ignore */
+  }
   res.json({ deployed, deployPath, repoConfigured });
 });
 
 /** POST /api/trippie/deploy — Copy agent source into {projectRoot}/.trippie/agent/ */
 app.post('/api/trippie/deploy', (_req, res) => {
   if (!activeProject) return res.status(400).json({ error: 'No active project' });
-  const deployPath = path.join(activeProject.projectRoot, '.trippie', 'agent');
+  const deployPath = path.join(activeProject.dataDir, 'agent');
   const SKIP = new Set([
-    'node_modules', '.git', 'dist',
-    'agent-state.json', 'task-queue.json', 'feedback.json',
-    'projects.json', 'global-settings.json', 'settings.json',
-    'brownfield-analysis.json', '.env',
+    'node_modules',
+    '.git',
+    'dist',
+    'agent-state.json',
+    'task-queue.json',
+    'feedback.json',
+    'projects.json',
+    'global-settings.json',
+    'settings.json',
+    'brownfield-analysis.json',
+    '.env',
   ]);
   function copyDir(src: string, dest: string): void {
     fs.mkdirSync(dest, { recursive: true });
@@ -561,11 +694,12 @@ app.get('/api/trippie/global-settings', (_req, res) => {
 app.put('/api/trippie/global-settings', (req, res) => {
   try {
     const existing = loadGlobalSettings(__dirname);
-    const { llm, email, git } = req.body as Partial<GlobalSettings>;
+    const { llm, email, git, hubSync } = req.body as Partial<GlobalSettings>;
     const updated: GlobalSettings = {
       llm: { ...existing.llm, ...(llm ?? {}) },
       email: { ...existing.email, ...(email ?? {}) },
       git: { ...existing.git, ...(git ?? {}) },
+      hubSync: { ...existing.hubSync, ...(hubSync ?? {}) },
     };
     saveGlobalSettings(updated, __dirname);
     console.log('[API] Global settings saved');
@@ -573,6 +707,81 @@ app.put('/api/trippie/global-settings', (req, res) => {
   } catch (error) {
     console.error('[API] Error saving global settings:', error);
     res.status(500).json({ error: 'Failed to save global settings', details: String(error) });
+  }
+});
+
+// ============ Hub Token Management ============
+
+interface HubTokenEntry {
+  id: string;
+  token: string;
+  label: string;
+  createdAt: string;
+}
+interface HubTokensFile {
+  version: number;
+  tokens: HubTokenEntry[];
+}
+
+function loadHubTokens(): HubTokensFile {
+  const p = path.join(__dirname, 'hub-tokens.json');
+  if (fs.existsSync(p)) {
+    try { return JSON.parse(fs.readFileSync(p, 'utf-8')); } catch {}
+  }
+  return { version: 1, tokens: [] };
+}
+
+function saveHubTokens(data: HubTokensFile): void {
+  const p = path.join(__dirname, 'hub-tokens.json');
+  const tmp = p + '.tmp';
+  fs.writeFileSync(tmp, JSON.stringify(data, null, 2), 'utf-8');
+  fs.renameSync(tmp, p);
+}
+
+/** POST /api/trippie/hub-tokens/generate — Generate a new agent API token */
+app.post('/api/trippie/hub-tokens/generate', async (_req, res) => {
+  try {
+    const { randomBytes } = await import('crypto');
+    const token = 'trippie_' + randomBytes(24).toString('hex');
+    const id = 'tok_' + randomBytes(8).toString('hex');
+    const entry: HubTokenEntry = { id, token, label: 'Agent', createdAt: new Date().toISOString() };
+    const data = loadHubTokens();
+    data.tokens.push(entry);
+    saveHubTokens(data);
+    console.log('[API] Hub token generated:', id);
+    res.json({ id, token });
+  } catch (error) {
+    console.error('[API] Error generating hub token:', error);
+    res.status(500).json({ error: 'Failed to generate token', details: String(error) });
+  }
+});
+
+/** GET /api/trippie/hub-tokens — List all generated tokens (masked) */
+app.get('/api/trippie/hub-tokens', (_req, res) => {
+  try {
+    const data = loadHubTokens();
+    res.json({
+      tokens: data.tokens.map(t => ({
+        id: t.id,
+        label: t.label,
+        createdAt: t.createdAt,
+        preview: t.token.slice(0, 14) + '…',
+      })),
+    });
+  } catch (error) {
+    res.status(500).json({ error: 'Failed to list tokens', details: String(error) });
+  }
+});
+
+/** DELETE /api/trippie/hub-tokens/:id — Revoke a token */
+app.delete('/api/trippie/hub-tokens/:id', (req, res) => {
+  try {
+    const data = loadHubTokens();
+    data.tokens = data.tokens.filter(t => t.id !== req.params.id);
+    saveHubTokens(data);
+    res.json({ success: true });
+  } catch (error) {
+    res.status(500).json({ error: 'Failed to revoke token', details: String(error) });
   }
 });
 
@@ -607,7 +816,9 @@ app.get('/api/trippie/settings', (_req, res) => {
   }
 });
 
-/** PUT /api/trippie/settings — Save settings (persisted to settings.json) */
+/** PUT /api/trippie/settings — Save settings (persisted to settings.json).
+ *  Pass `llm: null` or `email: null` to clear a project-specific override
+ *  and revert that section to the global default. */
 app.put('/api/trippie/settings', (req, res) => {
   try {
     const { llm, email } = req.body;
@@ -618,45 +829,68 @@ app.put('/api/trippie/settings', (req, res) => {
       existing = JSON.parse(fs.readFileSync(activeSettingsPath(), 'utf-8'));
     }
 
-    // Validate provider if provided
+    // Validate provider if provided (non-null)
     const validProviders = ['claude-code', 'openai-codex', 'gemini-cli', 'aider', 'custom'];
-    if (llm?.provider && !validProviders.includes(llm.provider)) {
+    if (llm && llm?.provider && !validProviders.includes(llm.provider)) {
       return res
         .status(400)
         .json({ error: `Invalid provider. Must be one of: ${validProviders.join(', ')}` });
     }
 
-    // Validate maxTurns if provided
+    // Validate maxTurns if provided (non-null)
     if (
+      llm &&
       llm?.maxTurns !== undefined &&
       (isNaN(llm.maxTurns) || llm.maxTurns < 1 || llm.maxTurns > 200)
     ) {
       return res.status(400).json({ error: 'maxTurns must be between 1 and 200' });
     }
 
-    const updated = {
-      ...existing,
-      ...(llm ? { llm: { ...((existing.llm as object) || {}), ...llm } } : {}),
-      ...(email ? { email: { ...((existing.email as object) || {}), ...email } } : {}),
-    };
+    const updated: Record<string, unknown> = { ...existing };
+
+    // llm === null  → clear project override, revert to global
+    // llm === object → merge into project settings
+    // llm === undefined → leave unchanged
+    if (llm !== undefined) {
+      if (llm === null) {
+        delete updated.llm;
+        const globalSettings = loadGlobalSettings(__dirname);
+        config.llm.provider = globalSettings.llm.provider;
+        config.llm.model = globalSettings.llm.model;
+        config.llm.apiKey = globalSettings.llm.apiKey;
+        config.llm.maxTurns = globalSettings.llm.maxTurns;
+        config.llm.maxRetries = globalSettings.llm.maxRetries;
+        config.llm.rateLimitSleepMs = globalSettings.llm.rateLimitSleepMs;
+      } else {
+        updated.llm = { ...((existing.llm as object) || {}), ...llm };
+        if (llm.provider) config.llm.provider = llm.provider as LLMProvider;
+        if (llm.model !== undefined) config.llm.model = llm.model as string;
+        if (llm.apiKey) config.llm.apiKey = llm.apiKey as string;
+        if (llm.maxTurns !== undefined) config.llm.maxTurns = Number(llm.maxTurns);
+      }
+    }
+
+    // email === null  → clear project override, revert to global
+    if (email !== undefined) {
+      if (email === null) {
+        delete updated.email;
+        const globalSettings = loadGlobalSettings(__dirname);
+        config.email.recipientEmail = globalSettings.email.recipientEmail;
+      } else {
+        updated.email = { ...((existing.email as object) || {}), ...email };
+        if (email?.recipientEmail !== undefined) {
+          config.email.recipientEmail = email.recipientEmail as string;
+        }
+      }
+    }
 
     // Atomic write: tmp → rename
     const tmpPath = activeSettingsPath() + '.tmp';
     fs.writeFileSync(tmpPath, JSON.stringify(updated, null, 2), 'utf-8');
     fs.renameSync(tmpPath, activeSettingsPath());
 
-    // Update in-memory config so GET /settings immediately reflects new effective values
-    if (llm) {
-      if (llm.provider) config.llm.provider = llm.provider as LLMProvider;
-      if (llm.model !== undefined) config.llm.model = llm.model as string;
-      if (llm.apiKey) config.llm.apiKey = llm.apiKey as string;
-      if (llm.maxTurns !== undefined) config.llm.maxTurns = Number(llm.maxTurns);
-    }
-    if (email?.recipientEmail !== undefined) {
-      config.email.recipientEmail = email.recipientEmail as string;
-    }
-
     console.log('[API] Settings saved');
+    pushToHub('settings', { settings: updated }, hubSyncCfg());
     res.json({ success: true, settings: updated });
   } catch (error) {
     console.error('[API] Error saving settings:', error);
@@ -809,6 +1043,12 @@ app.post('/api/trippie/analyze', (_req, res) => {
     console.log('[API] Forcing project re-analysis...');
     const knowledge = rebuildProjectKnowledge(config.projectRoot, knowledgePath, config.repo?.url);
     console.log('[API] Re-analysis complete');
+    pushToHub('analysis', {
+      techStack: knowledge.techStack,
+      architecture: knowledge.architecture,
+      deployment: knowledge.deployment,
+      generatedAt: knowledge.generatedAt,
+    }, hubSyncCfg());
     res.json({
       success: true,
       generatedAt: knowledge.generatedAt,
@@ -983,16 +1223,18 @@ app.post('/api/trippie/setup/regenerate-greenfield-roadmap', async (_req, res) =
     const overviewPath = getUserFilePath('greenfield-overview', activeDataDir());
     const overview = fs.existsSync(overviewPath) ? fs.readFileSync(overviewPath, 'utf-8') : '';
 
-    const techSummary: string = (knowledge as Record<string, unknown>).promptSummary as string || '';
+    const techSummary: string =
+      ((knowledge as Record<string, unknown>).promptSummary as string) || '';
     const codebaseSummary: string =
-      ((knowledge as Record<string, unknown>).codebase as Record<string, string> | undefined)?.summary || '';
+      ((knowledge as Record<string, unknown>).codebase as Record<string, string> | undefined)
+        ?.summary || '';
 
     const systemPrompt =
       'You are a senior software architect. A greenfield project was started and some features have been built. ' +
       'Using the original project overview AND a fresh codebase analysis, generate a development roadmap for the NEXT set of features to build. ' +
       'Rules:\n' +
       '- Do NOT re-describe features that are clearly already implemented in the codebase\n' +
-      '- Suggest features that logically extend what\'s already been built\n' +
+      "- Suggest features that logically extend what's already been built\n" +
       '- Use the detected tech stack and actual file paths from the codebase analysis\n' +
       '- Every feature must add real user-facing value\n' +
       'Output ONLY valid Trippie roadmap markdown — no extra text, no code fences. Use this exact format:\n\n' +
@@ -1008,8 +1250,10 @@ app.post('/api/trippie/setup/regenerate-greenfield-roadmap', async (_req, res) =
 
     const userPromptParts: string[] = [];
     if (overview.trim()) userPromptParts.push(`Original Project Overview:\n${overview}`);
-    if (techSummary) userPromptParts.push(`Tech Stack & Architecture (from analysis):\n${techSummary}`);
-    if (codebaseSummary) userPromptParts.push(`Existing Components & Services:\n${codebaseSummary}`);
+    if (techSummary)
+      userPromptParts.push(`Tech Stack & Architecture (from analysis):\n${techSummary}`);
+    if (codebaseSummary)
+      userPromptParts.push(`Existing Components & Services:\n${codebaseSummary}`);
     const userPrompt =
       userPromptParts.join('\n\n---\n\n') +
       '\n\nBased on the above, generate the next set of features to build for this project.';
@@ -1493,10 +1737,12 @@ app.post('/api/trippie/run', (_req, res) => {
       const exitMsg = `\n${'='.repeat(60)}\n[${new Date().toISOString()}] Trippie exited with code ${code} (signal: ${signal})\n`;
       fs.writeSync(logFd, exitMsg);
       fs.closeSync(logFd);
+      pushStatus('idle', hubSyncCfg(), { exitCode: code, signal });
     });
 
     child.unref();
 
+    pushStatus('running', hubSyncCfg(), { pid: child.pid });
     res.json({
       success: true,
       message: 'Trippie started in background',
@@ -1665,14 +1911,27 @@ app.get('/', (_req, res) => {
 
 app.listen(PORT, () => {
   console.log('\n' + '='.repeat(60));
-  console.log('  🚗  TRIPPIE API SERVER');
-  console.log('='.repeat(60));
-  console.log(`  Dashboard: http://localhost:${PORT}`);
-  console.log(`  API:       http://localhost:${PORT}/api/trippie`);
-  console.log('='.repeat(60));
-  console.log(`  Features loaded: ${roadmapFeatures.length}`);
-  console.log(`  Task queue:      ${taskQueue.listTasks().length} tasks`);
-  console.log(`  Feedback:        ${feedbackManager.getAllEntries().length} entries`);
+  if (IS_HUB) {
+    console.log('  🚗  TRIPPIE HUB');
+    console.log('='.repeat(60));
+    console.log(`  Dashboard: http://localhost:${PORT}`);
+    console.log(`  API:       http://localhost:${PORT}/api/trippie`);
+    console.log('='.repeat(60));
+    const registry = loadRegistry(__dirname);
+    registry.projects.forEach((p) => {
+      const active = p.id === registry.activeProjectId ? '★ ' : '  ';
+      const status = p.paused ? 'paused' : 'active';
+      console.log(`  ${active}${p.name}  [${status}]  agent → :${p.agentPort ?? '?'}`);
+    });
+  } else {
+    console.log(`  🔧  TRIPPIE PROJECT AGENT — ${activeProject?.name ?? 'Unknown'}`);
+    console.log('='.repeat(60));
+    console.log(`  API:  http://localhost:${PORT}/api/trippie`);
+    console.log('='.repeat(60));
+    console.log(`  Features loaded: ${roadmapFeatures.length}`);
+    console.log(`  Task queue:      ${taskQueue.listTasks().length} tasks`);
+    console.log(`  Feedback:        ${feedbackManager.getAllEntries().length} entries`);
+  }
   console.log('='.repeat(60) + '\n');
 });
 

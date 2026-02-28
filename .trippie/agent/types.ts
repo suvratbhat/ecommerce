@@ -349,12 +349,13 @@ export interface ProjectEntry {
   id: string;
   name: string;
   description: string;
-  projectRoot: string;  // where the source code lives
-  dataDir: string;      // where agent files live (settings.json, task-queue.json, etc.)
-  statePath: string;    // explicit path to agent-state.json (may differ from dataDir for legacy)
+  projectRoot: string; // where the source code lives
+  dataDir: string; // where agent files live (settings.json, task-queue.json, etc.)
+  statePath: string; // explicit path to agent-state.json (may differ from dataDir for legacy)
+  agentPort: number; // port the per-project agent listens on (deployed at dataDir/agent/)
   createdAt: string;
   lastAccessedAt: string;
-  paused?: boolean;     // user-toggled pause; absent/false = active
+  paused?: boolean; // user-toggled pause; absent/false = active
 }
 
 export interface ProjectsRegistry {
@@ -385,5 +386,13 @@ export interface GlobalSettings {
     autoCommit: boolean;
     autoPush: boolean;
     branch: string;
+  };
+  /** SaaS hub publish config — agents push status/analysis here when configured */
+  hubSync: {
+    enabled: boolean;
+    /** Base URL of the hosted Trippie hub, e.g. https://app.trippie.dev */
+    hubUrl: string;
+    /** Agent API key issued by the hub */
+    apiKey: string;
   };
 }

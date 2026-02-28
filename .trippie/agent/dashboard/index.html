@@ -278,11 +278,16 @@
     a { color: var(--cyan); }
 
     /* ── Tags (pill badges) ─────────────────────────────────── */
-    .tag-cyan    { background: rgba(6,182,212,.14);  color: var(--cyan);    border-radius:6px; padding:2px 9px; font-size:.68rem; font-weight:700; letter-spacing:.02em; }
-    .tag-magenta { background: rgba(249,115,22,.12); color: var(--magenta); border-radius:6px; padding:2px 9px; font-size:.68rem; font-weight:700; letter-spacing:.02em; }
-    .tag-violet  { background: rgba(34,211,153,.14); color: var(--primary);        border-radius:6px; padding:2px 9px; font-size:.68rem; font-weight:700; letter-spacing:.02em; }
-    .tag-green   { background: rgba(42,255,160,.14); color: var(--success); border-radius:6px; padding:2px 9px; font-size:.68rem; font-weight:700; letter-spacing:.02em; }
-    .tag-amber   { background: rgba(255,209,102,.14);color: var(--warning); border-radius:6px; padding:2px 9px; font-size:.68rem; font-weight:700; letter-spacing:.02em; }
+    .tag-cyan, .tag-magenta, .tag-violet, .tag-green, .tag-amber, .tag-grey {
+      display: inline-flex; align-items: center; gap: 3px;
+      border-radius: 6px; padding: 2px 9px; font-size: .68rem; font-weight: 700; letter-spacing: .02em; white-space: nowrap;
+    }
+    .tag-cyan    { background: rgba(6,182,212,.14);  color: var(--cyan);    }
+    .tag-magenta { background: rgba(249,115,22,.12); color: var(--magenta); }
+    .tag-violet  { background: rgba(34,211,153,.14); color: var(--primary); }
+    .tag-green   { background: rgba(42,255,160,.14); color: var(--success); }
+    .tag-amber   { background: rgba(255,209,102,.14);color: var(--warning); }
+    .tag-grey    { background: var(--border-2);      color: var(--text-2);  }
   </style>
 </head>
 <body style="background:var(--bg);color:var(--text);min-height:100vh;">
@@ -370,6 +375,7 @@
       projects: [],
       activeProject: null,
       newProjectModal: false,
+      showGlobalSettings: false,
       newProjectForm: { name: '', description: '', projectRoot: '', dataDir: '', repoUrl: '', repoBranch: 'main' },
       globalSettings: null,
       deployStatus: null,   // { deployed, deployPath, repoConfigured }
@@ -1294,8 +1300,10 @@
     function renderProjectList() {
       const projects = state.projects || [];
       const modal = state.newProjectModal ? renderNewProjectModal() : '';
+      const gsModal = state.showGlobalSettings ? renderGlobalSettingsModal() : '';
       return `
         ${modal}
+        ${gsModal}
         <div style="min-height:100vh;">
           <!-- Header -->
           <div class="trippie-nav">
@@ -1307,10 +1315,19 @@
                   <p style="color:var(--nav-muted);font-size:.75rem;">Autonomous Development Agent</p>
                 </div>
               </div>
-              <button onclick="window.toggleNewProjectModal()"
-                class="grad-btn px-5 py-2 text-white rounded-lg font-medium text-sm">
-                + New Project
-              </button>
+              <div class="flex items-center gap-2">
+                <button onclick="window.toggleGlobalSettings()" title="Provider Settings"
+                  class="flex items-center justify-center rounded-lg transition-opacity hover:opacity-70"
+                  style="width:38px;height:38px;background:var(--surface-2);border:1px solid var(--border);color:var(--text-2);">
+                  <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                    <circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83-2.83l.06-.06A1.65 1.65 0 0 0 4.68 15a1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 2.83-2.83l.06.06A1.65 1.65 0 0 0 9 4.68a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 2.83l-.06.06A1.65 1.65 0 0 0 19.4 9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/>
+                  </svg>
+                </button>
+                <button onclick="window.toggleNewProjectModal()"
+                  class="grad-btn px-5 py-2 text-white rounded-lg font-medium text-sm">
+                  + New Project
+                </button>
+              </div>
             </div>
           </div>
 
@@ -1332,6 +1349,136 @@
                 ${projects.map(p => renderProjectCard(p)).join('')}
               </div>
             `}
+          </div>
+
+        </div>
+      `;
+    }
+
+    function renderGlobalSettingsModal() {
+      const gs = state.globalSettings || {};
+      const gsLlm = gs.llm || {};
+      const gsEmail = gs.email || {};
+      const gsGit = gs.git || {};
+      return `
+        <div class="fixed inset-0 z-50 flex items-center justify-center" style="background:rgba(0,0,0,0.6);"
+          onclick="if(event.target===this) window.toggleGlobalSettings()">
+          <div class="rounded-xl shadow-xl w-full max-w-2xl mx-4 flex flex-col" style="background:var(--surface);border:1px solid var(--border-2);max-height:90vh;">
+            <!-- Modal header -->
+            <div class="flex items-center justify-between px-6 py-4" style="border-bottom:1px solid var(--border);">
+              <div class="flex items-center gap-3">
+                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="color:var(--text-3);">
+                  <circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83-2.83l.06-.06A1.65 1.65 0 0 0 4.68 15a1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 2.83-2.83l.06.06A1.65 1.65 0 0 0 9 4.68a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 2.83l-.06.06A1.65 1.65 0 0 0 19.4 9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/>
+                </svg>
+                <h2 class="text-lg font-bold" style="color:var(--text);">Provider Settings</h2>
+                <span class="tag-violet" style="font-size:.6rem;padding:1px 7px;">Global · all projects</span>
+              </div>
+              <button onclick="window.toggleGlobalSettings()" style="color:var(--text-3);" class="hover:opacity-70 transition-opacity text-lg leading-none">✕</button>
+            </div>
+            <!-- Modal body -->
+            <div class="overflow-y-auto px-6 py-5">
+              <p class="text-sm mb-5" style="color:var(--text-3);">Default AI provider, credentials, and notification settings shared across all projects. Individual projects can override these in their <strong style="color:var(--text-2);">Settings</strong> tab.</p>
+              <form id="global-settings-form" onsubmit="event.preventDefault(); window.handleGlobalSettingsSave()" class="space-y-5">
+
+                <!-- LLM -->
+                <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+                  <div>
+                    <label class="block text-sm font-medium mb-1" style="color:var(--text-2);">LLM Provider</label>
+                    <select name="gs_llm_provider" class="w-full px-3 py-2 border border-gray-300 rounded-lg text-sm" style="background:var(--surface);">
+                      ${Object.entries(LLM_PROVIDER_LABELS).map(([val, label]) =>
+                        `<option value="${val}"${gsLlm.provider === val ? ' selected' : ''}>${label}</option>`
+                      ).join('')}
+                    </select>
+                  </div>
+                  <div>
+                    <label class="block text-sm font-medium mb-1" style="color:var(--text-2);">Model</label>
+                    <input type="text" name="gs_llm_model" value="${escapeHtml(gsLlm.model || '')}" placeholder="e.g. gemini-2.0-flash-lite"
+                      class="w-full px-3 py-2 border border-gray-300 rounded-lg text-sm font-mono" style="background:var(--surface);" />
+                  </div>
+                </div>
+                <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+                  <div>
+                    <label class="block text-sm font-medium mb-1" style="color:var(--text-2);">API Key</label>
+                    <input type="password" name="gs_llm_apiKey"
+                      placeholder="${gsLlm.apiKey ? '(set — leave blank to keep)' : 'Enter API key'}"
+                      class="w-full px-3 py-2 border border-gray-300 rounded-lg text-sm font-mono" style="background:var(--surface);" />
+                  </div>
+                  <div>
+                    <label class="block text-sm font-medium mb-1" style="color:var(--text-2);">Max Turns per Feature</label>
+                    <input type="number" name="gs_llm_maxTurns" min="1" max="200" value="${gsLlm.maxTurns || 25}"
+                      class="w-full px-3 py-2 border border-gray-300 rounded-lg text-sm" style="background:var(--surface);" />
+                  </div>
+                </div>
+
+                <!-- Email -->
+                <div>
+                  <label class="block text-sm font-medium mb-1" style="color:var(--text-2);">Recipient Email</label>
+                  <input type="email" name="gs_email_recipient" value="${escapeHtml(gsEmail.recipientEmail || '')}" placeholder="you@example.com"
+                    class="w-full px-3 py-2 border border-gray-300 rounded-lg text-sm" style="background:var(--surface);" />
+                  <p class="text-xs mt-1" style="color:var(--text-3);">Trippie sends completion and daily summary reports here. Requires RESEND_API_KEY in <code>.env</code>.</p>
+                </div>
+
+                <!-- Git -->
+                <div class="pt-4" style="border-top:1px solid var(--border);">
+                  <p class="text-xs font-semibold mb-3" style="color:var(--text-3);text-transform:uppercase;letter-spacing:.06em;">Git Defaults</p>
+                  <div class="flex flex-wrap items-center gap-5">
+                    <label class="flex items-center gap-2 text-sm cursor-pointer" style="color:var(--text-2);">
+                      <input type="checkbox" name="gs_git_autoCommit" ${gsGit.autoCommit !== false ? 'checked' : ''} style="accent-color:var(--primary);" />
+                      Auto-commit
+                    </label>
+                    <label class="flex items-center gap-2 text-sm cursor-pointer" style="color:var(--text-2);">
+                      <input type="checkbox" name="gs_git_autoPush" ${gsGit.autoPush !== false ? 'checked' : ''} style="accent-color:var(--primary);" />
+                      Auto-push
+                    </label>
+                  </div>
+                </div>
+
+                <!-- Hub Sync -->
+                <div class="pt-4" style="border-top:1px solid var(--border);">
+                  <div class="flex items-center gap-2 mb-1">
+                    <p class="text-xs font-semibold" style="color:var(--text-3);text-transform:uppercase;letter-spacing:.06em;">Hub Sync</p>
+                    <span class="tag-violet" style="font-size:.6rem;padding:1px 6px;">SaaS</span>
+                  </div>
+                  <p class="text-xs mb-3" style="color:var(--text-3);">Local agents push status, analysis, and task updates to a hosted Trippie hub. Enable to activate service sync.</p>
+                  <div class="space-y-3">
+                    <label class="flex items-center gap-2 text-sm cursor-pointer" style="color:var(--text-2);">
+                      <input type="checkbox" name="gs_hubSync_enabled" ${gs.hubSync?.enabled !== false ? 'checked' : ''} style="accent-color:var(--primary);" />
+                      Publish to hub
+                    </label>
+                    <div>
+                      <label class="block text-sm font-medium mb-1" style="color:var(--text-2);">Hub URL</label>
+                      <input type="url" id="gs_hubSync_hubUrl" name="gs_hubSync_hubUrl"
+                        value="${escapeHtml(gs.hubSync?.hubUrl || window.location.origin)}"
+                        placeholder="https://app.trippie.dev"
+                        class="w-full px-3 py-2 border border-gray-300 rounded-lg text-sm font-mono" style="background:var(--surface);" />
+                      <p class="text-xs mt-1" style="color:var(--text-3);">Defaults to this console's origin. Change when pointing to a remote hub.</p>
+                    </div>
+                    <div>
+                      <label class="block text-sm font-medium mb-1" style="color:var(--text-2);">Agent API Key</label>
+                      <div class="flex gap-2">
+                        <input type="text" id="gs_hubSync_apiKey" name="gs_hubSync_apiKey"
+                          value="${escapeHtml(gs.hubSync?.apiKey || '')}"
+                          placeholder="Generate a token or paste one from a remote hub"
+                          class="flex-1 px-3 py-2 border border-gray-300 rounded-lg text-sm font-mono" style="background:var(--surface);" />
+                        <button type="button" onclick="generateHubToken()" id="btn-gen-token"
+                          class="px-3 py-2 rounded-lg text-sm font-medium whitespace-nowrap"
+                          style="background:var(--surface-2);border:1px solid var(--border);color:var(--text-2);">
+                          Generate Token
+                        </button>
+                      </div>
+                      <p class="text-xs mt-1" style="color:var(--text-3);">Click <strong>Generate Token</strong> to create a new key on this hub. Share it with agents that need to publish here.</p>
+                    </div>
+                    <!-- Token list -->
+                    <div id="hub-token-list" class="text-xs space-y-1" style="color:var(--text-3);"></div>
+                  </div>
+                </div>
+
+                <div class="flex items-center gap-4 pt-2" style="border-top:1px solid var(--border);padding-top:1.25rem;">
+                  <button type="submit" class="grad-btn px-5 py-2 text-white rounded-lg font-medium text-sm">Save Settings</button>
+                  <p id="global-settings-status" class="text-sm" style="color:var(--text-3);"></p>
+                </div>
+              </form>
+            </div>
           </div>
         </div>
       `;
@@ -1391,6 +1538,12 @@
       const repoUrl = project.repoUrl || '';
       const repoMeta = getRepoMeta(repoUrl);
 
+      const agentRunning = project.agentRunning === true;
+      const agentPort = project.agentPort;
+      const agentStatusTag = agentRunning
+        ? `<span class="tag-green" title="Agent listening on :${agentPort}">⬤ Agent :${agentPort}</span>`
+        : `<span class="tag-grey" title="Start: cd &quot;${escapeHtml(project.dataDir)}/agent&quot; &amp;&amp; npm run api">◌ Agent off</span>`;
+
       return `
         <div class="project-card ${isActive ? 'active-project' : ''} flex flex-col"
           onclick="window.openProject('${project.id}')">
@@ -1400,11 +1553,12 @@
 
             <!-- Title row -->
             <div class="flex items-start justify-between gap-2">
-              <h3 class="font-bold text-base leading-tight" style="color:var(--text);">${escapeHtml(project.name)}</h3>
+              <h3 class="font-bold text-base leading-tight min-w-0 truncate" style="color:var(--text);">${escapeHtml(project.name)}</h3>
               <div class="flex items-center gap-1 shrink-0">
                 ${project.paused
                   ? '<span class="tag-magenta">⏸ Paused</span>'
                   : '<span class="tag-cyan">● Active</span>'}
+                ${agentStatusTag}
                 <button
                   onclick="event.stopPropagation(); window.renameProject('${project.id}', '${escapeHtml(project.name).replace(/'/g,"\\'")}');"
                   title="Rename project"
@@ -1439,6 +1593,13 @@
                 <div style="height:100%;width:${pct}%;background:${pct===100 ? 'linear-gradient(90deg,var(--success),var(--cyan))' : 'linear-gradient(90deg,var(--primary),var(--magenta))'};border-radius:3px;transition:width .4s;"></div>
               </div>
             </div>
+
+            ${!agentRunning && agentPort ? `
+            <!-- Agent start hint -->
+            <div style="background:var(--surface-3);border-radius:8px;padding:8px 10px;">
+              <p style="font-size:.65rem;color:var(--text-3);margin-bottom:4px;font-weight:600;">START AGENT</p>
+              <code style="font-size:.62rem;color:var(--text-2);word-break:break-all;">cd "${escapeHtml(project.dataDir)}/agent" &amp;&amp; npm run api</code>
+            </div>` : ''}
           </div>
 
           <!-- Footer -->
@@ -2097,6 +2258,7 @@
 
     function renderSettings() {
       const eff = state.settings?.effective || {};
+      const persisted = state.settings?.settings || {};
       const llm = eff.llm || {};
       const email = eff.email || {};
       const repo = state.repo || {};
@@ -2104,65 +2266,111 @@
       const gsLlm = gs.llm || {};
       const gsEmail = gs.email || {};
 
+      // Determine which sections have project-specific overrides
+      const hasLlmOverride = !!(persisted.llm && Object.keys(persisted.llm).length > 0);
+      const hasEmailOverride = !!(persisted.email?.recipientEmail);
+
+      // Source label helper
+      const src = (isOverride) => isOverride
+        ? `<span class="tag-violet" style="font-size:.6rem;padding:1px 6px;">project</span>`
+        : `<span class="tag-grey" style="font-size:.6rem;padding:1px 6px;">global</span>`;
+
       return `
         <div class="space-y-6 max-w-2xl">
           <div>
-            <h2 class="text-xl font-bold" style="color:var(--text);">Settings</h2>
+            <h2 class="text-xl font-bold" style="color:var(--text);">Project Settings</h2>
             <p class="text-sm mt-1" style="color:var(--text-3);">
-              <span class="font-medium" style="color:var(--text-2);">${escapeHtml(state.activeProject?.name || 'Project')}</span>
-              — changes are saved to <code>settings.json</code> in this project's data directory and take effect on the next Trippie run.
+              Overrides for <span class="font-medium" style="color:var(--text-2);">${escapeHtml(state.activeProject?.name || 'this project')}</span>.
+              Sections left as <em>Use global</em> inherit from
+              <a href="#" onclick="event.preventDefault();window.goToProjects()" style="color:var(--primary);">Provider Settings</a> on the main console.
             </p>
           </div>
 
           <form onsubmit="window.handleSettingsSave(event)" class="space-y-6">
-            <!-- LLM Configuration -->
-            <div class="trippie-card p-6 space-y-4">
-              <h3 class="text-base font-semibold" style="color:var(--text);">LLM Configuration</h3>
 
-              <div>
-                <label class="block text-sm font-medium text-gray-700 mb-1">Provider</label>
-                <select name="llm_provider" onchange="window.onProviderChange(this.value)"
-                  class="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500">
-                  ${Object.entries(LLM_PROVIDER_LABELS).map(([val, label]) =>
-                    `<option value="${val}"${llm.provider === val ? ' selected' : ''}>${label}</option>`
-                  ).join('')}
-                </select>
+            <!-- LLM Override -->
+            <div class="trippie-card p-6 space-y-4">
+              <div class="flex items-center justify-between">
+                <h3 class="text-base font-semibold" style="color:var(--text);">LLM Provider</h3>
+                <label class="flex items-center gap-2 text-sm cursor-pointer" style="color:var(--text-2);">
+                  <input type="checkbox" id="llm_override_toggle" name="llm_override"
+                    ${hasLlmOverride ? 'checked' : ''}
+                    style="accent-color:var(--primary);"
+                    onchange="document.getElementById('llm_override_fields').style.display=this.checked?'block':'none';document.getElementById('llm_inherited').style.display=this.checked?'none':'block';"
+                  />
+                  Override for this project
+                </label>
               </div>
 
-              <div id="llm-provider-info">${getProviderInfoHTML(llm.provider || 'claude-code')}</div>
+              <!-- Inherited display -->
+              <div id="llm_inherited" style="display:${hasLlmOverride ? 'none' : 'block'}">
+                <div class="rounded-lg p-4 space-y-2" style="background:var(--surface-3);">
+                  <p class="text-xs font-semibold" style="color:var(--text-3);text-transform:uppercase;letter-spacing:.06em;">Inheriting from global</p>
+                  <div class="grid gap-y-1 text-xs font-mono" style="grid-template-columns:auto 1fr;column-gap:1rem;color:var(--text-2);">
+                    <span style="color:var(--text-3);">provider</span><span>${escapeHtml(gsLlm.provider || '—')}</span>
+                    <span style="color:var(--text-3);">model</span><span>${escapeHtml(gsLlm.model || '—')}</span>
+                    <span style="color:var(--text-3);">apiKey</span><span>${gsLlm.apiKey ? '<span style="color:var(--success);">✓ set</span>' : '<span style="color:var(--text-3);">(not set)</span>'}</span>
+                    <span style="color:var(--text-3);">maxTurns</span><span>${gsLlm.maxTurns || 25}</span>
+                  </div>
+                </div>
+              </div>
 
-              <div id="llm-model-section">${getModelSectionHTML(llm.provider || 'claude-code', llm.model || '')}</div>
-
-              <div id="llm-apikey-section">${getApiKeySectionHTML(llm.provider || 'claude-code', llm.apiKey === '***')}</div>
-
-              <div>
-                <label class="block text-sm font-medium text-gray-700 mb-1">Max Turns per Feature</label>
-                <input
-                  type="number"
-                  name="llm_maxTurns"
-                  min="1"
-                  max="200"
-                  value="${llm.maxTurns || 25}"
-                  class="w-32 px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500"
-                />
-                <p class="text-xs text-gray-500 mt-1">Number of agent turns allowed per feature implementation (default: 25).</p>
+              <!-- Override fields -->
+              <div id="llm_override_fields" style="display:${hasLlmOverride ? 'block' : 'none'}">
+                <div class="space-y-4">
+                  <div>
+                    <label class="block text-sm font-medium text-gray-700 mb-1">Provider</label>
+                    <select name="llm_provider" onchange="window.onProviderChange(this.value)"
+                      class="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500">
+                      ${Object.entries(LLM_PROVIDER_LABELS).map(([val, label]) =>
+                        `<option value="${val}"${llm.provider === val ? ' selected' : ''}>${label}</option>`
+                      ).join('')}
+                    </select>
+                  </div>
+                  <div id="llm-provider-info">${getProviderInfoHTML(llm.provider || gsLlm.provider || 'claude-code')}</div>
+                  <div id="llm-model-section">${getModelSectionHTML(llm.provider || gsLlm.provider || 'claude-code', llm.model || '')}</div>
+                  <div id="llm-apikey-section">${getApiKeySectionHTML(llm.provider || gsLlm.provider || 'claude-code', llm.apiKey === '***')}</div>
+                  <div>
+                    <label class="block text-sm font-medium text-gray-700 mb-1">Max Turns per Feature</label>
+                    <input type="number" name="llm_maxTurns" min="1" max="200" value="${llm.maxTurns || gsLlm.maxTurns || 25}"
+                      class="w-32 px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500" />
+                    <p class="text-xs text-gray-500 mt-1">Global default: ${gsLlm.maxTurns || 25}</p>
+                  </div>
+                </div>
               </div>
             </div>
 
-            <!-- Email Configuration -->
+            <!-- Email Override -->
             <div class="trippie-card p-6 space-y-4">
-              <h3 class="text-base font-semibold" style="color:var(--text);">Email Reports</h3>
+              <div class="flex items-center justify-between">
+                <h3 class="text-base font-semibold" style="color:var(--text);">Email Reports</h3>
+                <label class="flex items-center gap-2 text-sm cursor-pointer" style="color:var(--text-2);">
+                  <input type="checkbox" id="email_override_toggle" name="email_override"
+                    ${hasEmailOverride ? 'checked' : ''}
+                    style="accent-color:var(--primary);"
+                    onchange="document.getElementById('email_override_fields').style.display=this.checked?'block':'none';document.getElementById('email_inherited').style.display=this.checked?'none':'block';"
+                  />
+                  Override for this project
+                </label>
+              </div>
 
-              <div>
-                <label class="block text-sm font-medium text-gray-700 mb-1">Recipient Email</label>
-                <input
-                  type="email"
-                  name="email_recipient"
-                  value="${email.recipientEmail || ''}"
-                  placeholder="you@example.com"
-                  class="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500"
-                />
-                <p class="text-xs text-gray-500 mt-1">Trippie sends completion and daily summary reports here. Requires RESEND_API_KEY in <code class="bg-gray-100 px-1 rounded">.env</code>.</p>
+              <!-- Inherited display -->
+              <div id="email_inherited" style="display:${hasEmailOverride ? 'none' : 'block'}">
+                <div class="rounded-lg p-4" style="background:var(--surface-3);">
+                  <p class="text-xs font-semibold mb-1" style="color:var(--text-3);text-transform:uppercase;letter-spacing:.06em;">Inheriting from global</p>
+                  <p class="text-xs font-mono" style="color:var(--text-2);">${escapeHtml(gsEmail.recipientEmail || '(not set)')}</p>
+                </div>
+              </div>
+
+              <!-- Override fields -->
+              <div id="email_override_fields" style="display:${hasEmailOverride ? 'block' : 'none'}">
+                <div>
+                  <label class="block text-sm font-medium text-gray-700 mb-1">Recipient Email</label>
+                  <input type="email" name="email_recipient" value="${hasEmailOverride ? (persisted.email?.recipientEmail || '') : ''}"
+                    placeholder="${escapeHtml(gsEmail.recipientEmail || 'you@example.com')}"
+                    class="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500" />
+                  <p class="text-xs text-gray-500 mt-1">Global: ${escapeHtml(gsEmail.recipientEmail || '(not set)')}. Requires RESEND_API_KEY in <code class="bg-gray-100 px-1 rounded">.env</code>.</p>
+                </div>
               </div>
             </div>
 
@@ -2220,65 +2428,17 @@
             </div>
           </div>
 
-          <!-- Effective config read-only display -->
+          <!-- Effective Configuration (resolved values) -->
           <div class="trippie-card p-4" style="border-left:3px solid var(--border-2);">
             <h4 class="text-xs font-semibold mb-3" style="color:var(--text-3);text-transform:uppercase;letter-spacing:.06em;">Effective Configuration</h4>
             <div class="space-y-1 text-xs font-mono" style="color:var(--text-2);">
-              <div><span style="color:var(--text-3);">provider:</span> ${llm.provider || '—'}</div>
-              <div><span style="color:var(--text-3);">model:</span> ${llm.model || '—'}</div>
-              <div><span style="color:var(--text-3);">apiKey:</span> ${llm.apiKey === '***' ? '<span style="color:var(--success);">(set)</span>' : '<span style="color:var(--text-3);">(not set)</span>'}</div>
-              <div><span style="color:var(--text-3);">maxTurns:</span> ${llm.maxTurns || '—'}</div>
-              <div><span style="color:var(--text-3);">recipientEmail:</span> ${email.recipientEmail || '—'}</div>
+              <div class="flex items-center gap-2"><span style="color:var(--text-3);">provider:</span> ${llm.provider || '—'} ${src(hasLlmOverride)}</div>
+              <div class="flex items-center gap-2"><span style="color:var(--text-3);">model:</span> ${llm.model || '—'} ${src(hasLlmOverride)}</div>
+              <div class="flex items-center gap-2"><span style="color:var(--text-3);">apiKey:</span> ${llm.apiKey === '***' ? '<span style="color:var(--success);">(set)</span>' : '<span style="color:var(--text-3);">(not set)</span>'} ${src(hasLlmOverride)}</div>
+              <div class="flex items-center gap-2"><span style="color:var(--text-3);">maxTurns:</span> ${llm.maxTurns || '—'} ${src(hasLlmOverride)}</div>
+              <div class="flex items-center gap-2"><span style="color:var(--text-3);">recipientEmail:</span> ${email.recipientEmail || '—'} ${src(hasEmailOverride)}</div>
               <div><span style="color:var(--text-3);">repo:</span> ${repo.url ? `${repo.url} (${repo.branch || 'main'})` : '—'}</div>
             </div>
-          </div>
-
-          <!-- Global Settings -->
-          <div class="trippie-card p-6 space-y-4" style="border-top:2px solid var(--primary);">
-            <div class="flex items-center justify-between">
-              <h3 class="text-base font-semibold" style="color:var(--text);">Global Settings</h3>
-              <span class="tag-violet">Shared · all projects</span>
-            </div>
-            <p class="text-sm" style="color:var(--text-3);">Default LLM and email settings used when a project doesn't override them.</p>
-
-            <div class="space-y-3">
-              <div>
-                <label class="block text-sm font-medium mb-1" style="color:var(--text-2);">Default LLM Provider</label>
-                <select name="gs_llm_provider" form="global-settings-form"
-                  class="w-full px-3 py-2 rounded-lg text-sm">
-                  ${Object.entries(LLM_PROVIDER_LABELS).map(([val, label]) =>
-                    `<option value="${val}"${gsLlm.provider === val ? ' selected' : ''}>${label}</option>`
-                  ).join('')}
-                </select>
-              </div>
-              <div>
-                <label class="block text-sm font-medium mb-1" style="color:var(--text-2);">Default Model</label>
-                <input type="text" name="gs_llm_model" form="global-settings-form"
-                  value="${escapeHtml(gsLlm.model || '')}" placeholder="e.g. gemini-2.0-flash-lite"
-                  class="w-full px-3 py-2 rounded-lg text-sm font-mono" />
-              </div>
-              <div>
-                <label class="block text-sm font-medium mb-1" style="color:var(--text-2);">Default API Key</label>
-                <input type="password" name="gs_llm_apiKey" form="global-settings-form"
-                  placeholder="${gsLlm.apiKey ? '(already set — leave blank to keep)' : 'Enter API key'}"
-                  class="w-full px-3 py-2 rounded-lg text-sm font-mono" />
-              </div>
-              <div>
-                <label class="block text-sm font-medium mb-1" style="color:var(--text-2);">Default Recipient Email</label>
-                <input type="email" name="gs_email_recipient" form="global-settings-form"
-                  value="${escapeHtml(gsEmail.recipientEmail || '')}" placeholder="you@example.com"
-                  class="w-full px-3 py-2 rounded-lg text-sm" />
-              </div>
-            </div>
-
-            <form id="global-settings-form" onsubmit="event.preventDefault(); window.handleGlobalSettingsSave()">
-              <div class="flex items-center gap-4 pt-2">
-                <button type="submit" class="grad-btn px-5 py-2 text-white rounded-lg font-medium text-sm">
-                  Save Global Settings
-                </button>
-                <p class="text-sm" id="global-settings-status" style="color:var(--text-3);"></p>
-              </div>
-            </form>
           </div>
 
         </div>
@@ -3000,6 +3160,11 @@
     window.deployAgent = deployAgent;
     window.regenerateGreenfieldRoadmap = regenerateGreenfieldRoadmap;
     window.toggleNewProjectModal = () => { state.newProjectModal = !state.newProjectModal; render(); };
+    window.toggleGlobalSettings = () => {
+      state.showGlobalSettings = !state.showGlobalSettings;
+      render();
+      if (state.showGlobalSettings) loadHubTokenList();
+    };
     window.saveGlobalSettingsData = saveGlobalSettingsData;
 
     window.setFilter = (filter) => { state.filterStatus = filter; render(); };
@@ -3038,24 +3203,31 @@
     window.handleSettingsSave = async (e) => {
       e.preventDefault();
       const formData = new FormData(e.target);
-      const apiKey = formData.get('llm_apiKey');
-      // Resolve model: dropdown select (claude-code/openai/gemini) vs plain text (aider/custom)
-      const modelSelect = formData.get('llm_model_select');
-      let model;
-      if (modelSelect) {
-        model = modelSelect === '__custom__' ? (formData.get('llm_model_custom') || '') : modelSelect;
-      } else {
-        model = formData.get('llm_model') || '';
+
+      // LLM: null = clear project override (revert to global); object = save override
+      const llmOverride = document.getElementById('llm_override_toggle')?.checked;
+      let llm = null;
+      if (llmOverride) {
+        const apiKey = formData.get('llm_apiKey');
+        const modelSelect = formData.get('llm_model_select');
+        let model;
+        if (modelSelect) {
+          model = modelSelect === '__custom__' ? (formData.get('llm_model_custom') || '') : modelSelect;
+        } else {
+          model = formData.get('llm_model') || '';
+        }
+        llm = {
+          provider: formData.get('llm_provider'),
+          model: model || undefined,
+          maxTurns: parseInt(formData.get('llm_maxTurns'), 10),
+          ...(apiKey ? { apiKey } : {}),
+        };
       }
-      const llm = {
-        provider: formData.get('llm_provider'),
-        model: model || undefined,
-        maxTurns: parseInt(formData.get('llm_maxTurns'), 10),
-        ...(apiKey ? { apiKey } : {}),
-      };
-      const email = {
-        recipientEmail: formData.get('email_recipient') || '',
-      };
+
+      // Email: null = clear project override; object = save override
+      const emailOverride = document.getElementById('email_override_toggle')?.checked;
+      const email = emailOverride ? { recipientEmail: formData.get('email_recipient') || '' } : null;
+
       const ok = await saveSettings({ llm, email });
       if (ok) {
         const statusEl = document.getElementById('settings-status');
@@ -3063,6 +3235,7 @@
           statusEl.textContent = 'Saved!';
           setTimeout(() => { statusEl.textContent = ''; }, 3000);
         }
+        render();
       }
     };
 
@@ -3122,12 +3295,13 @@
       if (!form) return;
       const formData = new FormData(form);
       const apiKey = formData.get('gs_llm_apiKey');
+      const maxTurnsRaw = parseInt(formData.get('gs_llm_maxTurns'), 10);
       const settings = {
         llm: {
           provider: formData.get('gs_llm_provider') || state.globalSettings?.llm?.provider,
           model: formData.get('gs_llm_model') || state.globalSettings?.llm?.model,
           ...(apiKey ? { apiKey } : {}),
-          maxTurns: state.globalSettings?.llm?.maxTurns ?? 25,
+          maxTurns: isNaN(maxTurnsRaw) ? (state.globalSettings?.llm?.maxTurns ?? 25) : maxTurnsRaw,
           maxRetries: state.globalSettings?.llm?.maxRetries ?? 3,
           rateLimitSleepMs: state.globalSettings?.llm?.rateLimitSleepMs ?? 60000,
         },
@@ -3137,29 +3311,93 @@
           fromName: state.globalSettings?.email?.fromName || 'Trippie',
           fromAddress: state.globalSettings?.email?.fromAddress || 'onboarding@resend.dev',
         },
-        git: state.globalSettings?.git || { autoCommit: true, autoPush: true, branch: 'main' },
+        git: {
+          autoCommit: formData.get('gs_git_autoCommit') === 'on',
+          autoPush: formData.get('gs_git_autoPush') === 'on',
+          branch: state.globalSettings?.git?.branch || 'main',
+        },
+        hubSync: {
+          enabled: formData.get('gs_hubSync_enabled') === 'on',
+          hubUrl: formData.get('gs_hubSync_hubUrl') || state.globalSettings?.hubSync?.hubUrl || '',
+          apiKey: formData.get('gs_hubSync_apiKey') || state.globalSettings?.hubSync?.apiKey || '',
+        },
       };
       const ok = await saveGlobalSettingsData(settings);
-      const el = document.getElementById('global-settings-status');
-      if (el) {
-        el.textContent = ok ? 'Saved!' : 'Save failed';
-        setTimeout(() => { el.textContent = ''; }, 3000);
+      if (ok) {
+        state.showGlobalSettings = false;
+        render();
+      } else {
+        const el = document.getElementById('global-settings-status');
+        if (el) {
+          el.textContent = 'Save failed';
+          setTimeout(() => { el.textContent = ''; }, 3000);
+        }
       }
+    };
+
+    // --- Hub Token Management ---
+
+    async function loadHubTokenList() {
+      const el = document.getElementById('hub-token-list');
+      if (!el) return;
+      try {
+        const res = await fetch('/api/trippie/hub-tokens');
+        if (!res.ok) return;
+        const { tokens } = await res.json();
+        if (!tokens || tokens.length === 0) { el.innerHTML = ''; return; }
+        el.innerHTML = `
+          <p class="font-semibold mb-1" style="color:var(--text-2);">Issued tokens</p>
+          ${tokens.map(t => `
+            <div class="flex items-center justify-between gap-2 px-2 py-1 rounded" style="background:var(--surface-2);">
+              <span class="font-mono" style="color:var(--text-2);">${escapeHtml(t.preview)}</span>
+              <span style="color:var(--text-3);">${new Date(t.createdAt).toLocaleDateString()}</span>
+              <button onclick="revokeHubToken('${escapeHtml(t.id)}')"
+                class="text-xs px-2 py-0.5 rounded" style="background:var(--surface);border:1px solid var(--border);color:var(--text-3);">
+                Revoke
+              </button>
+            </div>
+          `).join('')}
+        `;
+      } catch {}
+    }
+
+    window.generateHubToken = async function() {
+      const btn = document.getElementById('btn-gen-token');
+      const input = document.getElementById('gs_hubSync_apiKey');
+      if (!btn || !input) return;
+      btn.textContent = 'Generating…';
+      btn.disabled = true;
+      try {
+        const res = await fetch('/api/trippie/hub-tokens/generate', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: '{}' });
+        if (!res.ok) throw new Error('Server error');
+        const { token } = await res.json();
+        input.value = token;
+        input.style.borderColor = 'var(--primary)';
+        setTimeout(() => { input.style.borderColor = ''; }, 3000);
+        await loadHubTokenList();
+      } catch (err) {
+        alert('Failed to generate token: ' + err.message);
+      } finally {
+        btn.textContent = 'Generate Token';
+        btn.disabled = false;
+      }
+    };
+
+    window.revokeHubToken = async function(id) {
+      if (!confirm('Revoke this token? Agents using it will lose access.')) return;
+      try {
+        await fetch('/api/trippie/hub-tokens/' + id, { method: 'DELETE' });
+        await loadHubTokenList();
+      } catch {}
     };
 
     // --- Initialize ---
 
     (async function init() {
-      await loadProjects();
-      loadGlobalSettingsData();
-      if (state.activeProject) {
-        state.view = 'project';
-        await Promise.all([fetchData(), loadSettings(), loadRepo(), loadProjectMode()]);
-      } else {
-        state.view = 'projects';
-        state.loading = false;
-        render();
-      }
+      await Promise.all([loadProjects(), loadGlobalSettingsData()]);
+      state.view = 'projects';
+      state.loading = false;
+      render();
     })();
 
     setInterval(() => {

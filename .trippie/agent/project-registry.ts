@@ -54,6 +54,7 @@ function buildMigrationRegistry(agentDir: string): ProjectsRegistry {
     dataDir: agentDir,
     // Legacy: agent-state.json lives in parent of agent dir (see config.ts line 95)
     statePath: path.join(path.resolve(agentDir, '..'), 'agent-state.json'),
+    agentPort: 3002,
     createdAt: now,
     lastAccessedAt: now,
   };
@@ -113,6 +114,11 @@ export function createProject(
     }
   }
 
+  // Auto-assign port: 3002 for first project, 3003 for second, etc.
+  const usedPorts = new Set(registry.projects.map((p) => p.agentPort ?? 3002));
+  let agentPort = 3002;
+  while (usedPorts.has(agentPort)) agentPort++;
+
   const entry: ProjectEntry = {
     id,
     name: params.name,
@@ -120,6 +126,7 @@ export function createProject(
     projectRoot: params.projectRoot,
     dataDir,
     statePath,
+    agentPort,
     createdAt: now,
     lastAccessedAt: now,
   };

@@ -24,6 +24,11 @@ const DEFAULTS: GlobalSettings = {
     autoPush: true,
     branch: 'main',
   },
+  hubSync: {
+    enabled: true,
+    hubUrl: '',
+    apiKey: '',
+  },
 };
 
 /**
@@ -74,7 +79,8 @@ export function resolveEffectiveLLM(
           model: proj.llmOverride.model || globalSettings.llm.model,
           apiKey: proj.llmOverride.apiKey || globalSettings.llm.apiKey,
           maxRetries: proj.llmOverride.maxRetries ?? globalSettings.llm.maxRetries,
-          rateLimitSleepMs: proj.llmOverride.rateLimitSleepMs ?? globalSettings.llm.rateLimitSleepMs,
+          rateLimitSleepMs:
+            proj.llmOverride.rateLimitSleepMs ?? globalSettings.llm.rateLimitSleepMs,
           maxTurns: proj.llmOverride.maxTurns ?? globalSettings.llm.maxTurns,
           customCommand: proj.llmOverride.customCommand,
         };
@@ -115,5 +121,6 @@ function mergeWithDefaults(raw: Partial<GlobalSettings>): GlobalSettings {
     llm: { ...DEFAULTS.llm, ...(raw.llm ?? {}) },
     email: { ...DEFAULTS.email, ...(raw.email ?? {}) },
     git: { ...DEFAULTS.git, ...(raw.git ?? {}) },
+    hubSync: { ...DEFAULTS.hubSync, ...(raw.hubSync ?? {}) },
   };
 }

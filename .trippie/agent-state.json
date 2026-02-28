@@ -1,24 +1,26 @@
 {
   "version": 1,
-  "lastRunAt": "2026-02-28T08:15:37.743Z",
+  "lastRunAt": "2026-02-28T17:22:25.976Z",
   "lastRunDate": "2026-02-28",
-  "currentFeatureId": null,
+  "currentFeatureId": "1.2",
   "features": [
     {
       "featureId": "1.1",
-      "status": "pending",
-      "attempts": 0,
-      "lastAttemptAt": null,
+      "status": "failed",
+      "attempts": 1,
+      "lastAttemptAt": "2026-02-28T16:36:57.578Z",
       "completedAt": null,
       "commitHash": null,
-      "errorLog": [],
+      "errorLog": [
+        "Exit code 3221225786"
+      ],
       "testResults": null
     },
     {
       "featureId": "1.2",
-      "status": "pending",
-      "attempts": 0,
-      "lastAttemptAt": null,
+      "status": "in_progress",
+      "attempts": 2,
+      "lastAttemptAt": "2026-02-28T17:22:25.976Z",
       "completedAt": null,
       "commitHash": null,
       "errorLog": [],

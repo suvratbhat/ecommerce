@@ -1,0 +1,32 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 900 240" width="900" height="240">
+  <style>
+    .box{fill:#071026;stroke:#0b2740;stroke-width:1}
+    .label{fill:#e6eef8;font-family:Inter,Arial;font-size:14px}
+    .arrow{stroke:#06B6D4;stroke-width:3;fill:none;marker-end:url(#a)}
+  </style>
+  <defs>
+    <marker id="a" markerWidth="8" markerHeight="8" refX="6" refY="3" orient="auto">
+      <path d="M0 0 L6 3 L0 6 z" fill="#06B6D4" />
+    </marker>
+  </defs>
+  <rect x="20" y="28" width="180" height="80" rx="8" class="box" />
+  <text x="110" y="72" text-anchor="middle" class="label">Analyze</text>
+
+  <rect x="260" y="28" width="180" height="80" rx="8" class="box" />
+  <text x="350" y="72" text-anchor="middle" class="label">Plan</text>
+
+  <rect x="500" y="28" width="180" height="80" rx="8" class="box" />
+  <text x="590" y="72" text-anchor="middle" class="label">Implement</text>
+
+  <rect x="740" y="28" width="120" height="80" rx="8" class="box" />
+  <text x="800" y="72" text-anchor="middle" class="label">Test</text>
+
+  <path d="M200 68 L260 68" class="arrow" />
+  <path d="M440 68 L500 68" class="arrow" />
+  <path d="M680 68 L740 68" class="arrow" />
+
+  <text x="110" y="140" text-anchor="middle" class="label" style="font-size:12px;fill:#94a3b8">Repo snapshot, migrations, tests</text>
+  <text x="350" y="140" text-anchor="middle" class="label" style="font-size:12px;fill:#94a3b8">Choose feature, build prompt</text>
+  <text x="590" y="140" text-anchor="middle" class="label" style="font-size:12px;fill:#94a3b8">Generate code, edits</text>
+  <text x="800" y="140" text-anchor="middle" class="label" style="font-size:12px;fill:#94a3b8">Run tests, self-repair</text>
+</svg>

@@ -1,0 +1,155 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <title>Trippie — Autonomous Product Builder</title>
+    <meta name="description" content="Trippie (Agent) builds, tests, and ships product features overnight — ship more, think less." />
+    <link rel="stylesheet" href="./styles.css">
+    <meta property="og:title" content="Trippie — Autonomous Product Builder" />
+    <meta property="og:description" content="An autonomous engineering agent that writes code, runs tests, self-repairs, and opens PRs — overnight." />
+  </head>
+  <body>
+    <header class="site-header">
+      <div class="wrap header-inner">
+        <a class="brand" href="#hero">
+          <img src="./assets/trippie-logo.svg" alt="Trippie logo" class="logo">
+          <span class="brand-name">Trippie</span>
+        </a>
+        <nav class="nav">
+          <a href="#how">How</a>
+          <a href="#when">When</a>
+          <a href="#why">Why</a>
+          <a href="#cta" class="btn primary small">Get Started</a>
+        </nav>
+      </div>
+    </header>
+
+    <main>
+      <section id="hero" class="hero">
+        <div class="wrap hero-grid">
+          <div class="hero-copy">
+            <h1>Ship product features while you sleep</h1>
+            <p class="lead">Trippie is an autonomous engineering agent that plans, writes, tests, and creates PRs — it ships safe, reviewable code overnight so you arrive to working software each morning.</p>
+            <p class="kicker">For product teams, founders, and engineering managers who want velocity without firefighting.</p>
+            <div class="hero-ctas">
+              <a href="#cta" class="btn primary">Start a Free Trial</a>
+              <a href="#how" class="btn ghost">How it Works</a>
+            </div>
+          </div>
+          <div class="hero-art">
+                <video autoplay muted loop playsinline class="hero-illustration" style="max-width:100%;border-radius:12px;">
+                  <source src="./assets/demo.mp4" type="video/mp4">
+                  <!-- Fallback to animated SVG if MP4 not present -->
+                  <img src="./assets/hero-animation.svg" alt="hero animation" style="width:100%;border-radius:12px"> 
+                </video>
+          </div>
+        </div>
+      </section>
+
+      <section id="why" class="why wrap">
+        <h2>Why Trippie?</h2>
+        <div class="features-grid">
+          <article class="feature">
+            <h3>Ship Predictably</h3>
+            <p>Trippie converts a product roadmap into prioritized, testable pull requests — reducing cycle time and increasing predictability.</p>
+          </article>
+          <article class="feature">
+            <h3>Automated Self-Repair</h3>
+            <p>When tests fail, Trippie diagnoses and attempts fixes automatically, then reruns tests before committing — saving human time on flakey cycles.</p>
+          </article>
+          <article class="feature">
+            <h3>Deployment Aware</h3>
+            <p>It analyzes migrations, RLS policies and CI pipelines, ensuring changes are safe and verifiable before PR creation.</p>
+          </article>
+          <article class="feature">
+            <h3>Respects Your Workflow</h3>
+            <p>Creates dated branches, opens PRs for review, and integrates with your existing CI and deployment flow. You always review before merge.</p>
+          </article>
+        </div>
+      </section>
+
+      <section id="how" class="how wrap">
+        <h2>How it Works</h2>
+        <div style="margin-bottom:18px">
+          <img src="./assets/comparison.svg" alt="comparison" style="width:100%;height:auto;border-radius:12px;border:1px solid rgba(255,255,255,0.03)">
+        </div>
+        <div style="margin-bottom:18px">
+          <img src="./assets/prompt-size.svg" alt="prompt size" style="max-width:560px;height:auto;display:block;margin-bottom:8px">
+          <p class="muted">Trippie reduces prompt payload by keeping a small project snapshot and building concise, implementation-focused prompts.</p>
+        </div>
+        <ol class="process">
+          <li>
+            <strong>Analyze</strong>
+            <p>Trippie scans the repo to learn your stack, migrations, tests and conventions. It builds a compact project knowledge snapshot.</p>
+          </li>
+          <li>
+            <strong>Plan</strong>
+            <p>From your roadmap (or guided greenfield form) it picks a prioritized task and generates an implementation plan.</p>
+          </li>
+          <li>
+            <strong>Implement</strong>
+            <p>It generates code, runs the test runner, and self-repairs until tests pass or the feature is marked failed for human review.</p>
+          </li>
+          <li>
+            <strong>Verify &amp; PR</strong>
+            <p>Before committing, it runs deployment checks and opens a reviewable PR with a summary email.</p>
+          </li>
+        </ol>
+      </section>
+
+      <section id="when" class="when wrap">
+        <h2>When to Use It</h2>
+        <div class="when-grid">
+          <div>
+            <h4>Nightly Automation</h4>
+            <p>Set Trippie to run overnight; wake up to new PRs and working features — ideal for teams that want continuous progress.</p>
+          </div>
+          <div>
+            <h4>On-Demand</h4>
+            <p>Kick a focused run before demos or releases to prioritize critical features or fixes.</p>
+          </div>
+          <div>
+            <h4>Brownfield &amp; Greenfield</h4>
+            <p>Use brownfield mode to extend an existing codebase, or greenfield mode to generate an initial roadmap and starter code.</p>
+          </div>
+        </div>
+      </section>
+
+      <section id="pricing" class="wrap pricing">
+        <h2>Get Started</h2>
+        <p class="muted">Try Trippie locally or integrate with your cloud LLM provider. Pricing and hosted plans available on request.</p>
+        <div class="cta-row">
+          <a id="cta" class="btn primary large" href="#">Start Free Trial</a>
+          <a class="btn ghost large" href="#contact">Contact Sales</a>
+        </div>
+      </section>
+
+      <section id="faq" class="wrap faq">
+        <h2>FAQ</h2>
+        <details>
+          <summary>Does Trippie push directly to production?</summary>
+          <p>No — it never merges to `main`. It creates dated branches and opens PRs so you retain full control.</p>
+        </details>
+        <details>
+          <summary>Which LLMs are supported?</summary>
+          <p>Trippie can use hosted providers (OpenAI, Google Gemini) or local Claude integration depending on configuration.</p>
+        </details>
+        <details>
+          <summary>Is it safe to run on enterprise codebases?</summary>
+          <p>Yes — you configure credentials, and Trippie runs in your environment with repo access; audits and review happen before merge.</p>
+        </details>
+      </section>
+    </main>
+
+    <footer class="site-footer">
+      <div class="wrap footer-inner">
+        <div>© <strong>Trippie</strong> — autonomous product engineering</div>
+        <nav>
+          <a href="#privacy">Privacy</a>
+          <a href="#terms">Terms</a>
+        </nav>
+      </div>
+    </footer>
+  </body>
+</html>

@@ -2,7 +2,7 @@
   "projectMode": "greenfield",
   "repo": {
     "url": "https://github.com/suvratbhat/ecommerce.git",
-    "branch": "main",
+    "branch": "master",
     "localPath": "D:\\ecommerce\\repos\\ecommerce"
   }
 }

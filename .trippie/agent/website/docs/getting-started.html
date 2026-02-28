@@ -1,0 +1,32 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>Getting started — Trippie</title>
+  <link rel="stylesheet" href="../styles.css">
+</head>
+<body>
+  <main class="wrap">
+    <h1>Getting started (developer)</h1>
+    <p>This guide shows how to run a local Trippie agent for development and testing.</p>
+
+    <h2>Prerequisites</h2>
+    <ul>
+      <li>Node.js 18+ and npm</li>
+      <li>A project repo (brownfield) or a greenfield description</li>
+    </ul>
+
+    <h2>Local run</h2>
+    <pre class="cmd">cd d:\trippie
+npm install
+npm run api
+# open http://localhost:3001
+# optionally: npm start to run orchestrator
+</pre>
+
+    <h2>Configuration</h2>
+    <p>Environment variables are loaded via `config.ts`. Set `TRIPPIE_API_PORT`, `LLM_PROVIDER` and provider keys as needed.</p>
+  </main>
+</body>
+</html>
